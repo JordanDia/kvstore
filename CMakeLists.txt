@@ -5,7 +5,7 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-add_library(kv src/Store.cpp)
+add_library(kv src/Store.cpp src/Command.cpp)
 target_include_directories(kv PUBLIC src)
 target_compile_options(kv PUBLIC -Wall -Wextra)
 

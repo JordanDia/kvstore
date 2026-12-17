@@ -19,25 +19,25 @@ int main()
 
         Command& command = commandOpt.value();
 
-        if (command.name == "SET")
-            store.Set(command.key, command.value);
-        else if (command.name == "GET")
+        if (command.Name == "SET")
+            store.Set(command.Key, command.Value);
+        else if (command.Name == "GET")
         {
-            auto value = store.Get(command.key);
+            auto value = store.Get(command.Key);
             if (value.has_value())
                 std::cout << "Value -> " << value.value() << '\n';
             else
                 std::cout << "Key not found!\n";
         }
-        else if (command.name == "DEL")
+        else if (command.Name == "DEL")
         {
-            auto success = store.Delete(command.key);
+            auto success = store.Delete(command.Key);
             if (success)
-                std::cout << "Deleted key " << command.key << '\n';
+                std::cout << "Deleted key " << command.Key << '\n';
             else
                 std::cout << "Key not found!\n";
         }
-        else if (command.name == "EXIT")
+        else if (command.Name == "EXIT")
             break;
     }
 }

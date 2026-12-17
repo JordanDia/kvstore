@@ -6,7 +6,7 @@ TEST(ParseCommand, ExitNeedsNoKey)
     auto command = ParseCommand("EXIT");
 
     ASSERT_TRUE(command.has_value());
-    EXPECT_EQ(command->name, "EXIT");
+    EXPECT_EQ(command->Name, "EXIT");
 }
 
 TEST(ParseCommand, CorrectKeyValue)
@@ -14,8 +14,8 @@ TEST(ParseCommand, CorrectKeyValue)
     auto command = ParseCommand("SET name JJ the dev");
     
     ASSERT_TRUE(command.has_value());
-    EXPECT_EQ(command->key, "name");
-    EXPECT_EQ(command->value, "JJ the dev");
+    EXPECT_EQ(command->Key, "name");
+    EXPECT_EQ(command->Value, "JJ the dev");
 }
 
 TEST(ParseCommand, GetWithNoKeyReturnsNothing)

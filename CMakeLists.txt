@@ -5,7 +5,7 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-add_library(kv src/Store.cpp src/Command.cpp)
+add_library(kv src/Store.cpp src/Command.cpp src/Record.cpp src/Log.cpp)
 target_include_directories(kv PUBLIC src)
 target_compile_options(kv PUBLIC -Wall -Wextra)
 
@@ -21,7 +21,7 @@ FetchContent_Declare(googletest
 FetchContent_MakeAvailable(googletest)
 
 enable_testing()
-add_executable(kvtests tests/StoreTests.cpp tests/CommandTests.cpp)
+add_executable(kvtests tests/StoreTests.cpp tests/CommandTests.cpp tests/RecordTests.cpp)
 target_link_libraries(kvtests PRIVATE kv GTest::gtest_main)
 
 include(GoogleTest)

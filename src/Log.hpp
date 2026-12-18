@@ -1,6 +1,7 @@
 #pragma once
 
 #include <string>
+#include <vector>
 #include <cstdio>
 #include <filesystem>
 #include <memory>
@@ -12,6 +13,10 @@ public:
     explicit Log(const std::filesystem::path& path);
 
     void Append(const Record& record);
+    static std::vector<Record> ReadAll(const std::filesystem::path& path);
+
+public:
+    static constexpr std::string_view Header = "KVS1";
 
 private:
     struct FileCloser
@@ -23,4 +28,5 @@ private:
     };
 
     std::unique_ptr<std::FILE, FileCloser> m_File;
+
 };

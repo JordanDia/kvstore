@@ -76,3 +76,79 @@ TEST(Log, OpenSameFileTwiceIsFourBytes)
     EXPECT_EQ(bytes.size(), expectedSize);
     EXPECT_EQ(bytes, "KVS1");
 }
+
+TEST(Log, ReadAll)
+{
+    auto path = LogTests::FreshTempFile("kvstore_read_all.kvs");
+
+    {
+        Record set1 = { RecordType::Set, "hp", "100" };
+        Record set2 = { RecordType::Set, "hp", "50" };
+        Record del1 = { RecordType::Delete, "hp", ""};
+
+        Log log(path);
+        log.Append(set1);
+        log.Append(set2);
+        log.Append(del1);
+    }
+
+    std::vector<Record> records = Log::ReadAll(path);
+
+    ASSERT_EQ(records.size(), 3u);
+
+    EXPECT_EQ(records[0].Type, RecordType::Set);
+    EXPECT_EQ(records[0].Key, "hp");
+    EXPECT_EQ(records[0].Value, "100");
+
+    EXPECT_EQ(records[1].Type, RecordType::Set);
+    EXPECT_EQ(records[1].Key, "hp");
+    EXPECT_EQ(records[1].Value, "50");
+
+    EXPECT_EQ(records[2].Type, RecordType::Delete);
+    EXPECT_EQ(records[2].Key, "hp");
+}
+
+TEST(Log, MissingFileGivesNoRecords)
+{
+    auto path = LogTests::FreshTempFile("kvstore_missing_file.kvs");
+
+    std::vector<Record> records = Log::ReadAll(path);
+    EXPECT_EQ(records.size(), 0);
+}
+
+TEST(Log, LeftoverByteThrows)
+{
+    auto path = LogTests::FreshTempFile("kvstore_wrong_header.kvs");
+
+    {
+        Record set1 = { RecordType::Set, "hp", "100" };
+        Record set2 = { RecordType::Set, "hp", "50" };
+        Record del1 = { RecordType::Delete, "hp", ""};
+
+        Log log(path);
+        log.Append(set1);
+        log.Append(set2);
+        log.Append(del1);
+    }
+
+    std::ofstream file(path, std::ios::binary | std::ios::app);
+
+    ASSERT_TRUE(file.is_open());
+    file.put('\0');
+    file.close();
+
+    EXPECT_THROW(Log::ReadAll(path), std::runtime_error);
+}
+
+TEST(Log, WrongHeaderThrows)
+{
+    auto path = LogTests::FreshTempFile("kvstore_wrong_header.kvs");
+
+    std::ofstream file(path, std::ios::binary);
+
+    ASSERT_TRUE(file.is_open());
+    file << "ABCD";
+    file.close();
+
+    EXPECT_THROW(Log::ReadAll(path), std::runtime_error);
+}

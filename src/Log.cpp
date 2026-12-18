@@ -2,6 +2,7 @@
 
 #include <stdexcept>
 #include <string_view>
+#include <fstream>
 
 Log::Log(const std::filesystem::path& path)
 {
@@ -33,4 +34,33 @@ void Log::Append(const Record& record)
     {
         throw std::runtime_error("Failed to append to file!");
     }
+}
+
+std::vector<Record> Log::ReadAll(const std::filesystem::path &path)
+{
+    std::vector<Record> records;
+
+    std::ifstream in(path, std::ios::binary);
+    std::string bytes = std::string(std::istreambuf_iterator<char>(in), {});
+
+    if (bytes.empty())
+        return records;
+
+    if (bytes.substr(0, Header.size()) != Header)
+        throw std::runtime_error("Incorrect file header in file: " + path.string());
+
+    std::size_t pos = Header.size();
+    while (pos < bytes.size())
+    {
+        auto record = DecodeRecord(bytes, pos);
+        if (!record)
+            break;
+
+        records.push_back(std::move(*record));
+    }
+
+    if (pos != bytes.size())
+        throw std::runtime_error("Last record is incomplete in file: " + path.string());
+
+    return records;
 }

@@ -21,7 +21,7 @@ FetchContent_Declare(googletest
 FetchContent_MakeAvailable(googletest)
 
 enable_testing()
-add_executable(kvtests tests/StoreTests.cpp tests/CommandTests.cpp tests/RecordTests.cpp)
+add_executable(kvtests tests/StoreTests.cpp tests/CommandTests.cpp tests/RecordTests.cpp tests/LogTests.cpp)
 target_link_libraries(kvtests PRIVATE kv GTest::gtest_main)
 
 include(GoogleTest)

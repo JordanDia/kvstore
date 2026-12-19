@@ -1,5 +1,17 @@
 #include <gtest/gtest.h>
+#include <cstdint>
 #include "Store.hpp"
+
+namespace StoreTests {
+
+    std::filesystem::path FreshTempFile(const std::filesystem::path& path)
+    {
+        auto filepath = std::filesystem::temp_directory_path() / path;
+        std::filesystem::remove(filepath);
+        return filepath;
+    }
+
+}
 
 TEST(Store, GetMissingKeyReturnsNothing)
 {
@@ -46,4 +58,98 @@ TEST(Store, DeleteMissingKeyReturnsFalse)
     Store store;
 
     EXPECT_FALSE(store.Delete("name"));
+}
+
+TEST(Store, RebuildKeyValueStore)
+{
+    auto path = StoreTests::FreshTempFile("kvstore_rebuild.kvs");
+
+    {
+        Store store(path);
+
+        store.Set("name", "jordan");
+        store.Set("hp", "100");
+        store.Set("status", "rich");
+        store.Set("random", "123");
+        store.Delete("random");
+    }
+
+    {
+        Store store(path);
+        EXPECT_EQ(store.Get("name"), "jordan");
+        EXPECT_EQ(store.Get("hp"), "100");
+        EXPECT_EQ(store.Get("status"), "rich");
+        EXPECT_FALSE(store.Get("random"));
+    }
+}
+
+TEST(Store, TwoStoresDifferentPaths)
+{
+    auto path1 = StoreTests::FreshTempFile("kvstore_store1.kvs");
+    auto path2 = StoreTests::FreshTempFile("kvstore_store2.kvs");
+
+    {
+        Store store(path1);
+
+        store.Set("name", "jordan");
+        store.Set("hp", "100");
+        store.Set("status", "rich");
+    }
+
+    {
+        Store store(path2);
+        EXPECT_FALSE(store.Get("name"));
+        EXPECT_FALSE(store.Get("hp"));
+        EXPECT_FALSE(store.Get("status"));
+    }
+}
+
+TEST(Store, SpecialCharacterSurviveRestart)
+{
+    auto path = StoreTests::FreshTempFile("kvstore_key_value_with_spaces.kvs");
+
+    {
+        Store store(path);
+
+        store.Set("my name", "jordan dia");
+        store.Set("my health", "is 100");
+        store.Set("status", "very rich");
+        store.Set(std::string("a\0b", 3), "abc 123");
+        store.Set("newline", "line1\nline2");
+    }
+
+    {
+        Store store(path);
+        EXPECT_EQ(store.Get("my name"), "jordan dia");
+        EXPECT_EQ(store.Get("my health"), "is 100");
+        EXPECT_EQ(store.Get("status"), "very rich");
+        EXPECT_EQ(store.Get(std::string("a\0b", 3)), "abc 123");
+        EXPECT_EQ(store.Get("newline"), "line1\nline2");
+    }
+}
+
+TEST(Store, OpenCloseKeepsFileSize)
+{
+    auto path = StoreTests::FreshTempFile("kvstore_same_file_size.kvs");
+
+    {
+        Store store(path);
+
+        store.Set("my name", "jordan dia");
+        store.Set("my health", "is 100");
+        store.Set("status", "very rich");
+        store.Set(std::string("a\0b", 3), "abc 123");
+    }
+
+    uintmax_t fileSize = std::filesystem::file_size(path);
+
+    for (int i = 0; i < 5; i++)
+    {
+        {
+            Store store(path);
+        }
+        uintmax_t currSize = std::filesystem::file_size(path);
+        EXPECT_EQ(fileSize, currSize);
+    }
+
 }

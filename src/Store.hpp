@@ -2,13 +2,18 @@
 
 #include <unordered_map>
 #include <string>
+#include <filesystem>
 #include <optional>
 #include <string_view>
-
+#include "Log.hpp"
 
 class Store
 {
 public:
+
+    Store() = default;
+    explicit Store(const std::filesystem::path& path);
+
     void Set(std::string_view key, std::string_view value);
     std::optional<std::string> Get(std::string_view key) const;
     bool Delete(std::string_view key);
@@ -16,5 +21,6 @@ public:
 
 private:
     std::unordered_map<std::string, std::string> m_Data;
+    std::optional<Log> m_Log;
 
 };

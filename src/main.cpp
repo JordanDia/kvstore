@@ -5,7 +5,7 @@
 
 int main()
 {
-    Store store;
+    Store store("data.kvs");
 
     std::string line;
     while (std::getline(std::cin, line))

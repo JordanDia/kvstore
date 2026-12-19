@@ -1,7 +1,33 @@
 #include "Store.hpp"
 
+
+Store::Store(const std::filesystem::path &path)
+{
+    std::vector<Record> records = Log::ReadAll(path);
+
+    for (const auto& record : records)
+    {
+        if (record.Type == RecordType::Set)
+        {
+            Set(record.Key, record.Value);
+        }
+        else if (record.Type == RecordType::Delete)
+        {
+            Delete(record.Key);
+        }
+    }
+
+    // construct m_Log after so Set and Delete do not write to the log while rebuilding
+    m_Log.emplace(path);
+}
+
 void Store::Set(std::string_view key, std::string_view value)
 {
+    if (m_Log)
+    {
+        m_Log->Append({ RecordType::Set, std::string(key), std::string(value) });
+    }
+
     std::string k(key);
     m_Data[k] = value;
 }
@@ -20,7 +46,13 @@ bool Store::Delete(std::string_view key)
     if (it == m_Data.end())
         return false;
 
+    if (m_Log)
+    {
+        m_Log->Append({ RecordType::Delete, std::string(key), "" });
+    }
+
     m_Data.erase(it);
+
     return true;
 }
 

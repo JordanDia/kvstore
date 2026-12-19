@@ -1,1 +1,5 @@
+# build files
 build/
+
+# key-value store data files
+*.kvs

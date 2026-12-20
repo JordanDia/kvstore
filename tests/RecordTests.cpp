@@ -71,11 +71,11 @@ TEST(Record, DecodeSet)
     std::size_t pos = 0;
     auto result = DecodeRecord(encoded, pos);
 
-    ASSERT_TRUE(result.has_value());
+    ASSERT_EQ(result.Status, DecodeStatus::Good);
 
-    EXPECT_EQ(result->Type, RecordType::Set);
-    EXPECT_EQ(result->Key, "hp");
-    EXPECT_EQ(result->Value, "100");
+    EXPECT_EQ(result.Data.Type, RecordType::Set);
+    EXPECT_EQ(result.Data.Key, "hp");
+    EXPECT_EQ(result.Data.Value, "100");
 }
 
 TEST(Record, DecodeDelete)
@@ -87,20 +87,20 @@ TEST(Record, DecodeDelete)
     std::size_t pos = 0;
     auto result = DecodeRecord(encoded, pos);
 
-    ASSERT_TRUE(result.has_value());
+    ASSERT_EQ(result.Status, DecodeStatus::Good);
 
-    EXPECT_EQ(result->Type, RecordType::Delete);
-    EXPECT_EQ(result->Key, "hp");
+    EXPECT_EQ(result.Data.Type, RecordType::Delete);
+    EXPECT_EQ(result.Data.Key, "hp");
 }
 
-TEST(Record, DecodeEmptyString)
+TEST(Record, DecodeEmptyIsCleanEnd)
 {
     std::string encoded = std::string("", 0);
 
     std::size_t pos = 0;
     auto result = DecodeRecord(encoded, pos);
 
-    EXPECT_FALSE(result.has_value());
+    EXPECT_EQ(result.Status, DecodeStatus::CleanEnd);
 }
 
 TEST(Record, TwoRecordsThenCutoffDeleteRecord)
@@ -116,17 +116,17 @@ TEST(Record, TwoRecordsThenCutoffDeleteRecord)
     auto result2 = DecodeRecord(combined, pos);
     auto resultDeleteCutoff = DecodeRecord(combined, pos);
 
-    ASSERT_TRUE(result1.has_value());
-    ASSERT_TRUE(result2.has_value());
+    ASSERT_EQ(result1.Status, DecodeStatus::Good);
+    ASSERT_EQ(result2.Status, DecodeStatus::Good);
 
-    EXPECT_EQ(result1->Type, RecordType::Set);
-    EXPECT_EQ(result1->Key, "hp");
-    EXPECT_EQ(result1->Value, "100");
+    EXPECT_EQ(result1.Data.Type, RecordType::Set);
+    EXPECT_EQ(result1.Data.Key, "hp");
+    EXPECT_EQ(result1.Data.Value, "100");
 
-    EXPECT_EQ(result2->Type, RecordType::Delete);
-    EXPECT_EQ(result2->Key, "hp");
+    EXPECT_EQ(result2.Data.Type, RecordType::Delete);
+    EXPECT_EQ(result2.Data.Key, "hp");
 
-    EXPECT_FALSE(resultDeleteCutoff.has_value());
+    EXPECT_EQ(resultDeleteCutoff.Status, DecodeStatus::Damaged);
 
     EXPECT_EQ(pos, setEncode.size() + deleteEncode.size());
 }
@@ -144,27 +144,54 @@ TEST(Record, TwoRecordsThenCutoffSetRecord)
     auto result2 = DecodeRecord(combined, pos);
     auto resultSetCutoff = DecodeRecord(combined, pos);
 
-    ASSERT_TRUE(result1.has_value());
-    ASSERT_TRUE(result2.has_value());
+    ASSERT_EQ(result1.Status, DecodeStatus::Good);
+    ASSERT_EQ(result2.Status, DecodeStatus::Good);
 
-    EXPECT_EQ(result1->Type, RecordType::Set);
-    EXPECT_EQ(result1->Key, "hp");
-    EXPECT_EQ(result1->Value, "100");
+    EXPECT_EQ(result1.Data.Type, RecordType::Set);
+    EXPECT_EQ(result1.Data.Key, "hp");
+    EXPECT_EQ(result1.Data.Value, "100");
 
-    EXPECT_EQ(result2->Type, RecordType::Delete);
-    EXPECT_EQ(result2->Key, "hp");
+    EXPECT_EQ(result2.Data.Type, RecordType::Delete);
+    EXPECT_EQ(result2.Data.Key, "hp");
 
-    EXPECT_FALSE(resultSetCutoff.has_value());
+    EXPECT_EQ(resultSetCutoff.Status, DecodeStatus::Damaged);
 
     EXPECT_EQ(pos, setEncode.size() + deleteEncode.size());
 }
 
-TEST(Record, DecodeBadTypeReturnsNothing)
+TEST(Record, TwoRecordsThenCleanEnd)
+{
+    std::string setEncode = std::string("\xD7\x04\x2E\x0B" "\x01\x02\x00\x00\x00\x03\x00\x00\x00\x68\x70\x31\x30\x30", 18);
+    std::string deleteEncode = std::string("\x83\x48\x3F\xCA" "\x02\x02\x00\x00\x00\x00\x00\x00\x00\x68\x70", 15);
+
+    std::string combined = setEncode + deleteEncode;
+
+    std::size_t pos = 0;
+    auto result1 = DecodeRecord(combined, pos);
+    auto result2 = DecodeRecord(combined, pos);
+    auto cleanEnd = DecodeRecord(combined, pos);
+
+    ASSERT_EQ(result1.Status, DecodeStatus::Good);
+    ASSERT_EQ(result2.Status, DecodeStatus::Good);
+
+    EXPECT_EQ(result1.Data.Type, RecordType::Set);
+    EXPECT_EQ(result1.Data.Key, "hp");
+    EXPECT_EQ(result1.Data.Value, "100");
+
+    EXPECT_EQ(result2.Data.Type, RecordType::Delete);
+    EXPECT_EQ(result2.Data.Key, "hp");
+
+    EXPECT_EQ(cleanEnd.Status, DecodeStatus::CleanEnd);
+
+    EXPECT_EQ(pos, setEncode.size() + deleteEncode.size());
+}
+
+TEST(Record, DecodeBadTypeIsDamaged)
 {
     std::string encoded = std::string("\x43\x97\xb1\x0b" "\x03\x02\x00\x00\x00\x00\x00\x00\x00\x68\x70", 15);
 
     std::size_t pos = 0;
-    EXPECT_FALSE(DecodeRecord(encoded, pos).has_value());
+    EXPECT_EQ(DecodeRecord(encoded, pos).Status, DecodeStatus::Damaged);
     EXPECT_EQ(pos, 0);
 }
 
@@ -174,7 +201,7 @@ TEST(Record, CrcAlgorithm)
     EXPECT_EQ(crc, 0xCBF43926u);
 }
 
-TEST(Record, IncorrectCrcFailsPosStaysSame)
+TEST(Record, DamagedKeyOrValueIsDamaged)
 {
     std::string wrongKeyCrc = std::string("\xD7\x04\x2E\x0B" "\x01\x02\x00\x00\x00\x03\x00\x00\x00\xF8\x70\x31\x30\x30", 18);
     std::string wrongValueCrc = std::string("\xD7\x04\x2E\x0B" "\x01\x02\x00\x00\x00\x03\x00\x00\x00\x68\x70\xF1\x30\x30", 18);
@@ -183,7 +210,7 @@ TEST(Record, IncorrectCrcFailsPosStaysSame)
     auto result1 = DecodeRecord(wrongKeyCrc, pos);
     auto result2 = DecodeRecord(wrongValueCrc, pos);
 
-    EXPECT_FALSE(result1);
-    EXPECT_FALSE(result2);
+    EXPECT_EQ(result1.Status, DecodeStatus::Damaged);
+    EXPECT_EQ(result2.Status, DecodeStatus::Damaged);
     EXPECT_EQ(pos, 0);
 }

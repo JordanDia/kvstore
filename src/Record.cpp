@@ -47,12 +47,15 @@ std::string EncodeRecord(const Record &record)
     return out;
 }
 
-std::optional<Record> DecodeRecord(std::string_view bytes, std::size_t& pos)
+DecodeResult DecodeRecord(std::string_view bytes, std::size_t& pos)
 {
+    if (pos == bytes.size())
+        return { DecodeStatus::CleanEnd, {} };
+
     Record record{};
     
     if (pos + 13 > bytes.size())
-        return std::nullopt;
+        return { DecodeStatus::Damaged, {} };
 
     std::size_t currPos = pos;
     currPos += 4;
@@ -65,7 +68,7 @@ std::optional<Record> DecodeRecord(std::string_view bytes, std::size_t& pos)
     uint32_t valueSize = GetU32(bytes, currPos + 5);
 
     if (currPos + 9 + keySize + valueSize > bytes.size())
-        return std::nullopt;
+        return { DecodeStatus::Damaged, {} };
 
     currPos += 9;
     record.Key = bytes.substr(currPos, keySize);
@@ -81,14 +84,15 @@ std::optional<Record> DecodeRecord(std::string_view bytes, std::size_t& pos)
     uint32_t newCrc = Crc32(bytes.substr(pos + 4, currPos - (pos + 4)));
 
     if (crc != newCrc)
-        return std::nullopt;
+        return { DecodeStatus::Damaged, {} };
 
     // check type after crc is valid
     if (type != 1 && type != 2)
-        return std::nullopt;
+        return { DecodeStatus::Damaged, {} };
 
     pos = currPos;
-    return record;
+    
+    return { DecodeStatus::Good, record };
 }
 
 uint32_t Crc32(std::string_view bytes)

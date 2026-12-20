@@ -14,10 +14,18 @@ struct Record
     std::string Value;
 };
 
+
+enum class DecodeStatus { Good, CleanEnd, Damaged };
+struct DecodeResult
+{
+    DecodeStatus Status;
+    Record Data;
+};
+
 void PutU32(std::string& out, uint32_t n);
 uint32_t GetU32(std::string_view bytes, std::size_t pos);
 
 std::string EncodeRecord(const Record& record);
-std::optional<Record> DecodeRecord(std::string_view bytes, std::size_t& pos);
+DecodeResult DecodeRecord(std::string_view bytes, std::size_t& pos);
 
 uint32_t Crc32(std::string_view bytes);

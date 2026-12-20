@@ -49,13 +49,13 @@ std::vector<Record> Log::ReadAll(const std::filesystem::path &path)
         throw std::runtime_error("Incorrect file header in file: " + path.string());
 
     std::size_t pos = Header.size();
-    while (pos < bytes.size())
+    while (true)
     {
-        auto record = DecodeRecord(bytes, pos);
-        if (!record)
+        auto decodeResult = DecodeRecord(bytes, pos);
+        if (decodeResult.Status != DecodeStatus::Good)
             break;
 
-        records.push_back(std::move(*record));
+        records.push_back(std::move(decodeResult.Data));
     }
 
     if (pos != bytes.size())

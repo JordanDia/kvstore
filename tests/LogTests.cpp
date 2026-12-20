@@ -118,7 +118,7 @@ TEST(Log, MissingFileGivesNoRecords)
 
 TEST(Log, LeftoverByteThrows)
 {
-    auto path = LogTests::FreshTempFile("kvstore_wrong_header.kvs");
+    auto path = LogTests::FreshTempFile("kvstore_left_over_byte.kvs");
 
     {
         Record set1 = { RecordType::Set, "hp", "100" };

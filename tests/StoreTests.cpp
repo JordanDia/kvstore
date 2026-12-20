@@ -104,9 +104,9 @@ TEST(Store, TwoStoresDifferentPaths)
     }
 }
 
-TEST(Store, SpecialCharacterSurviveRestart)
+TEST(Store, SpecialCharactersSurviveRestart)
 {
-    auto path = StoreTests::FreshTempFile("kvstore_key_value_with_spaces.kvs");
+    auto path = StoreTests::FreshTempFile("kvstore_special_characters.kvs");
 
     {
         Store store(path);

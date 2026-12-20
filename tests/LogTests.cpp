@@ -33,14 +33,14 @@ TEST(Log, NewFileIsFourBytes)
 
     std::string bytes = LogTests::ReadFile(path);
     EXPECT_EQ(bytes.size(), expectedSize);
-    EXPECT_EQ(bytes, "KVS1");
+    EXPECT_EQ(bytes, "KVS2");
 }
 
-TEST(Log, AppendSetIsEighteenBytes)
+TEST(Log, AppendSetIsTwentyTwoBytes)
 {
     auto path = LogTests::FreshTempFile("kvstore_append_set.kvs");
 
-    std::size_t expectedSize = 18;
+    std::size_t expectedSize = 22;
 
     {
         Log log(path);
@@ -55,7 +55,7 @@ TEST(Log, AppendSetIsEighteenBytes)
 
     std::string bytes = LogTests::ReadFile(path);
     EXPECT_EQ(bytes.size(), expectedSize);
-    EXPECT_EQ(bytes, "KVS1" + std::string("\x01\x02\x00\x00\x00\x03\x00\x00\x00\x68\x70\x31\x30\x30", 14));
+    EXPECT_EQ(bytes, std::string(Log::Header) + std::string("\xD7\x04\x2E\x0B" "\x01\x02\x00\x00\x00\x03\x00\x00\x00\x68\x70\x31\x30\x30", 18));
 }
 
 TEST(Log, OpenSameFileTwiceIsFourBytes)
@@ -74,7 +74,7 @@ TEST(Log, OpenSameFileTwiceIsFourBytes)
 
     std::string bytes = LogTests::ReadFile(path);
     EXPECT_EQ(bytes.size(), expectedSize);
-    EXPECT_EQ(bytes, "KVS1");
+    EXPECT_EQ(bytes, std::string(Log::Header));
 }
 
 TEST(Log, ReadAll)

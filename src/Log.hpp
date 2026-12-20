@@ -16,7 +16,7 @@ public:
     static std::vector<Record> ReadAll(const std::filesystem::path& path);
 
 public:
-    static constexpr std::string_view Header = "KVS1";
+    static constexpr std::string_view Header = "KVS2";
 
 private:
     struct FileCloser

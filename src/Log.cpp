@@ -14,13 +14,12 @@ Log::Log(const std::filesystem::path& path)
         throw std::runtime_error("Failed to open file: " + path.string());
     }
 
-    constexpr std::string_view header = "KVS1";
     if (isNew)
     {
-        std::size_t bytesWritten = std::fwrite(header.data(), sizeof(char), header.size(), m_File.get());
-        if (bytesWritten != header.size())
+        std::size_t bytesWritten = std::fwrite(Header.data(), sizeof(char), Header.size(), m_File.get());
+        if (bytesWritten != Header.size())
         {
-            throw std::runtime_error("Failed to write KVS1 to file: " + path.string());
+            throw std::runtime_error("Failed to write " + std::string(Header) + " to file: " + path.string());
         }
     }
 }

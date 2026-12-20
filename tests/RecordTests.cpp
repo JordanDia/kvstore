@@ -44,7 +44,7 @@ TEST(Record, EncodeSet)
     record.Key = "hp";
     record.Value = "100";
     
-    std::string expected = std::string("\x01\x02\x00\x00\x00\x03\x00\x00\x00\x68\x70\x31\x30\x30", 14);
+    std::string expected = std::string("\xD7\x04\x2E\x0B" "\x01\x02\x00\x00\x00\x03\x00\x00\x00\x68\x70\x31\x30\x30", 18);
     std::string result = EncodeRecord(record);
 
     EXPECT_EQ(result, expected);
@@ -56,7 +56,7 @@ TEST(Record, EncodeDelete)
     record.Type = RecordType::Delete;
     record.Key = "hp";
     
-    std::string expected = std::string("\x02\x02\x00\x00\x00\x00\x00\x00\x00\x68\x70", 11);
+    std::string expected = std::string("\x83\x48\x3F\xCA" "\x02\x02\x00\x00\x00\x00\x00\x00\x00\x68\x70", 15);
     std::string result = EncodeRecord(record);
 
     EXPECT_EQ(result, expected);
@@ -66,7 +66,7 @@ TEST(Record, DecodeSet)
 {
     // encoded from EncodeSet test
     // SET hp 100
-    std::string encoded = std::string("\x01\x02\x00\x00\x00\x03\x00\x00\x00\x68\x70\x31\x30\x30", 14);
+    std::string encoded = std::string("\xD7\x04\x2E\x0B" "\x01\x02\x00\x00\x00\x03\x00\x00\x00\x68\x70\x31\x30\x30", 18);
 
     std::size_t pos = 0;
     auto result = DecodeRecord(encoded, pos);
@@ -82,7 +82,7 @@ TEST(Record, DecodeDelete)
 {
     // encoded from EncodeDelete test
     // DEL hp
-    std::string encoded = std::string("\x02\x02\x00\x00\x00\x00\x00\x00\x00\x68\x70", 11);
+    std::string encoded = std::string("\x83\x48\x3F\xCA" "\x02\x02\x00\x00\x00\x00\x00\x00\x00\x68\x70", 15);
 
     std::size_t pos = 0;
     auto result = DecodeRecord(encoded, pos);
@@ -105,8 +105,8 @@ TEST(Record, DecodeEmptyString)
 
 TEST(Record, TwoRecordsThenCutoffDeleteRecord)
 {
-    std::string setEncode = std::string("\x01\x02\x00\x00\x00\x03\x00\x00\x00\x68\x70\x31\x30\x30", 14);
-    std::string deleteEncode = std::string("\x02\x02\x00\x00\x00\x00\x00\x00\x00\x68\x70", 11);
+    std::string setEncode = std::string("\xD7\x04\x2E\x0B" "\x01\x02\x00\x00\x00\x03\x00\x00\x00\x68\x70\x31\x30\x30", 18);
+    std::string deleteEncode = std::string("\x83\x48\x3F\xCA" "\x02\x02\x00\x00\x00\x00\x00\x00\x00\x68\x70", 15);
     std::string cutoffDelete = std::string("\x02\x02\x00\x00\x00", 5);
 
     std::string combined = setEncode + deleteEncode + cutoffDelete;
@@ -133,8 +133,8 @@ TEST(Record, TwoRecordsThenCutoffDeleteRecord)
 
 TEST(Record, TwoRecordsThenCutoffSetRecord)
 {
-    std::string setEncode = std::string("\x01\x02\x00\x00\x00\x03\x00\x00\x00\x68\x70\x31\x30\x30", 14);
-    std::string deleteEncode = std::string("\x02\x02\x00\x00\x00\x00\x00\x00\x00\x68\x70", 11);
+    std::string setEncode = std::string("\xD7\x04\x2E\x0B" "\x01\x02\x00\x00\x00\x03\x00\x00\x00\x68\x70\x31\x30\x30", 18);
+    std::string deleteEncode = std::string("\x83\x48\x3F\xCA" "\x02\x02\x00\x00\x00\x00\x00\x00\x00\x68\x70", 15);
     std::string cutoffSet = std::string("\x01\x02\x00\x00\x00\x03\x00\x00\x00\x68\x70\x31\x30", 13);
 
     std::string combined = setEncode + deleteEncode + cutoffSet;
@@ -161,9 +161,29 @@ TEST(Record, TwoRecordsThenCutoffSetRecord)
 
 TEST(Record, DecodeBadTypeReturnsNothing)
 {
-    std::string encoded = std::string("\x03\x02\x00\x00\x00\x00\x00\x00\x00\x68\x70", 11);
+    std::string encoded = std::string("\x43\x97\xb1\x0b" "\x03\x02\x00\x00\x00\x00\x00\x00\x00\x68\x70", 15);
 
     std::size_t pos = 0;
     EXPECT_FALSE(DecodeRecord(encoded, pos).has_value());
+    EXPECT_EQ(pos, 0);
+}
+
+TEST(Record, CrcAlgorithm)
+{
+    uint32_t crc = Crc32("123456789");
+    EXPECT_EQ(crc, 0xCBF43926u);
+}
+
+TEST(Record, IncorrectCrcFailsPosStaysSame)
+{
+    std::string wrongKeyCrc = std::string("\xD7\x04\x2E\x0B" "\x01\x02\x00\x00\x00\x03\x00\x00\x00\xF8\x70\x31\x30\x30", 18);
+    std::string wrongValueCrc = std::string("\xD7\x04\x2E\x0B" "\x01\x02\x00\x00\x00\x03\x00\x00\x00\x68\x70\xF1\x30\x30", 18);
+
+    std::size_t pos = 0;
+    auto result1 = DecodeRecord(wrongKeyCrc, pos);
+    auto result2 = DecodeRecord(wrongValueCrc, pos);
+
+    EXPECT_FALSE(result1);
+    EXPECT_FALSE(result2);
     EXPECT_EQ(pos, 0);
 }

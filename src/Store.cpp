@@ -3,9 +3,9 @@
 
 Store::Store(const std::filesystem::path &path)
 {
-    std::vector<Record> records = Log::ReadAll(path);
+    ReadResult result = Log::Recover(path);
 
-    for (const auto& record : records)
+    for (const auto& record : result.Records)
     {
         if (record.Type == RecordType::Set)
         {
@@ -16,7 +16,7 @@ Store::Store(const std::filesystem::path &path)
             Delete(record.Key);
         }
     }
-
+    
     // construct m_Log after so Set and Delete do not write to the log while rebuilding
     m_Log.emplace(path);
 }

@@ -2,6 +2,7 @@
 #include <filesystem>
 #include <fstream>
 #include "Log.hpp"
+#include "Store.hpp"
 
 
 namespace LogTests {
@@ -77,7 +78,7 @@ TEST(Log, OpenSameFileTwiceIsFourBytes)
     EXPECT_EQ(bytes, std::string(Log::Header));
 }
 
-TEST(Log, ReadAll)
+TEST(Log, Recover)
 {
     auto path = LogTests::FreshTempFile("kvstore_read_all.kvs");
 
@@ -92,7 +93,8 @@ TEST(Log, ReadAll)
         log.Append(del1);
     }
 
-    std::vector<Record> records = Log::ReadAll(path);
+    ReadResult result = Log::Recover(path);
+    auto records = result.Records;
 
     ASSERT_EQ(records.size(), 3u);
 
@@ -106,17 +108,22 @@ TEST(Log, ReadAll)
 
     EXPECT_EQ(records[2].Type, RecordType::Delete);
     EXPECT_EQ(records[2].Key, "hp");
+
+    EXPECT_EQ(result.GoodBytes, std::filesystem::file_size(path));
 }
 
 TEST(Log, MissingFileGivesNoRecords)
 {
     auto path = LogTests::FreshTempFile("kvstore_missing_file.kvs");
 
-    std::vector<Record> records = Log::ReadAll(path);
-    EXPECT_EQ(records.size(), 0);
+    ReadResult result = Log::Recover(path);
+    EXPECT_EQ(result.Records.size(), 0);
+    EXPECT_EQ(result.GoodBytes, 0);
+    EXPECT_FALSE(std::filesystem::exists(path));
+
 }
 
-TEST(Log, LeftoverByteThrows)
+TEST(Log, LeftoverByteGetsRemovedOnRecover)
 {
     auto path = LogTests::FreshTempFile("kvstore_left_over_byte.kvs");
 
@@ -133,12 +140,19 @@ TEST(Log, LeftoverByteThrows)
 
     std::ofstream file(path, std::ios::binary | std::ios::app);
 
+    std::size_t originalSize = std::filesystem::file_size(path);
+
     ASSERT_TRUE(file.is_open());
     file.put('\0');
     file.close();
 
-    EXPECT_THROW(Log::ReadAll(path), std::runtime_error);
+    ReadResult result = Log::Recover(path);
+
+    EXPECT_EQ(result.GoodBytes, std::filesystem::file_size(path));
+    EXPECT_EQ(originalSize, std::filesystem::file_size(path));
+    EXPECT_EQ(result.Records.size(), 3);
 }
+
 
 TEST(Log, WrongHeaderThrows)
 {
@@ -150,5 +164,78 @@ TEST(Log, WrongHeaderThrows)
     file << "ABCD";
     file.close();
 
-    EXPECT_THROW(Log::ReadAll(path), std::runtime_error);
+    EXPECT_THROW(Log::Recover(path), std::runtime_error);
+    
+    std::string bytes = LogTests::ReadFile(path);
+    EXPECT_EQ(bytes, "ABCD");
 }
+
+TEST(Log, CutoffHeaderReturnsEmptyFile)
+{
+    auto path = LogTests::FreshTempFile("kvstore_cutoff_header.kvs");
+
+    std::ofstream file(path, std::ios::binary);
+
+    ASSERT_TRUE(file.is_open());
+    file << "KV";
+    file.close();
+
+
+    ReadResult result = Log::Recover(path);
+
+    std::string bytes = LogTests::ReadFile(path);
+    EXPECT_EQ(bytes, "");
+
+    {
+
+        Store store(path);
+    }
+
+    bytes = LogTests::ReadFile(path);
+    EXPECT_EQ(bytes, std::string(Log::Header));
+    EXPECT_TRUE(result.Records.empty());
+    EXPECT_EQ(result.GoodBytes, 0);
+}
+
+TEST(Log, FileIsNotOurs)
+{
+    auto path = LogTests::FreshTempFile("kvstore_file_is_not_ours.kvs");
+
+    std::ofstream file(path, std::ios::binary);
+
+    ASSERT_TRUE(file.is_open());
+    file << "KX";
+    file.close();
+
+    EXPECT_THROW(Log::Recover(path), std::runtime_error);
+
+    std::string bytes = LogTests::ReadFile(path);
+    EXPECT_EQ(bytes, "KX");
+}
+
+TEST(Log, EmptyFileRecoverGivesZeroRecordsZeroGoodBytes)
+{
+    auto path = LogTests::FreshTempFile("kvstore_empty_file_recover.kvs");
+
+    std::ofstream file(path, std::ios::binary);
+    file.close();
+
+    ReadResult result = Log::Recover(path);
+
+    EXPECT_TRUE(result.Records.empty());
+    EXPECT_EQ(result.GoodBytes, 0);
+    
+    std::string bytes = LogTests::ReadFile(path);
+    EXPECT_EQ(bytes, "");
+
+    {
+        Store store(path);
+        store.Set("hp", "100");
+    }
+
+    {
+        Store store(path);
+        EXPECT_EQ(store.Get("hp"), "100");
+    }
+}
+

@@ -153,3 +153,31 @@ TEST(Store, OpenCloseKeepsFileSize)
     }
 
 }
+
+TEST(Store, RecoverTwice)
+{
+    auto path = StoreTests::FreshTempFile("kvstore_recover_twice.kvs");
+
+    {
+        Store store(path);
+
+        store.Set("name", "jordan");
+        store.Set("hp", "100");
+        store.Set("status", "rich");
+    }
+
+    std::filesystem::resize_file(path, std::filesystem::file_size(path) - 5);
+
+    {
+        Store store(path);
+        EXPECT_FALSE(store.Get("status").has_value());
+        store.Set("hello", "there");
+    }
+
+    {
+        Store store(path);
+        EXPECT_EQ(store.Get("name"), "jordan");
+        EXPECT_EQ(store.Get("hp"), "100");
+        EXPECT_EQ(store.Get("hello"), "there");
+    }
+}

@@ -7,13 +7,19 @@
 #include <memory>
 #include "Record.hpp"
 
+struct ReadResult
+{
+    std::vector<Record> Records;
+    std::size_t GoodBytes;
+};
+
 class Log
 {
 public:
     explicit Log(const std::filesystem::path& path);
 
     void Append(const Record& record);
-    static std::vector<Record> ReadAll(const std::filesystem::path& path);
+    static ReadResult Recover(const std::filesystem::path& path);
 
 public:
     static constexpr std::string_view Header = "KVS2";

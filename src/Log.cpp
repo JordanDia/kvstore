@@ -7,7 +7,7 @@
 Log::Log(const std::filesystem::path& path)
 {
     bool isNew = !std::filesystem::exists(path) || std::filesystem::file_size(path) == 0;
-    
+
     m_File.reset(std::fopen(path.string().c_str(), "ab"));
     if (!m_File)
     {
@@ -35,20 +35,36 @@ void Log::Append(const Record& record)
     }
 }
 
-std::vector<Record> Log::ReadAll(const std::filesystem::path &path)
+ReadResult Log::Recover(const std::filesystem::path &path)
 {
     std::vector<Record> records;
 
     std::ifstream in(path, std::ios::binary);
     std::string bytes = std::string(std::istreambuf_iterator<char>(in), {});
 
-    if (bytes.empty())
-        return records;
-
-    if (bytes.substr(0, Header.size()) != Header)
-        throw std::runtime_error("Incorrect file header in file: " + path.string());
-
     std::size_t pos = Header.size();
+
+    if (bytes.empty())
+        return { std::move(records), 0 };
+
+    if (bytes.size() < Header.size())
+    {
+        if (Header.starts_with(bytes))
+        {
+            // resize file to the last good record
+            in.close();
+            std::filesystem::resize_file(path, static_cast<uintmax_t>(0));
+            return { std::move(records), 0 };
+        }
+        else
+            throw std::runtime_error("Incorrect header in file: " + path.string());
+    }
+
+    if (bytes.substr(0, pos) != Header)
+    {
+        throw std::runtime_error("Incorrect header in file: " + path.string());
+    }
+    
     while (true)
     {
         auto decodeResult = DecodeRecord(bytes, pos);
@@ -58,8 +74,9 @@ std::vector<Record> Log::ReadAll(const std::filesystem::path &path)
         records.push_back(std::move(decodeResult.Data));
     }
 
-    if (pos != bytes.size())
-        throw std::runtime_error("Last record is incomplete in file: " + path.string());
+    in.close();
+    // resize file to the last good record
+    std::filesystem::resize_file(path, static_cast<uintmax_t>(pos));
 
-    return records;
+    return { std::move(records), pos };
 }

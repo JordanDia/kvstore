@@ -4,6 +4,8 @@
 Store::Store(const std::filesystem::path &path)
 {
     ReadResult result = Log::Recover(path);
+    m_DroppedBytes = result.DroppedBytes;
+    m_RecoveredRecords = result.Records.size();
 
     for (const auto& record : result.Records)
     {
@@ -59,4 +61,14 @@ bool Store::Delete(std::string_view key)
 std::size_t Store::Size() const
 {
     return m_Data.size();
+}
+
+std::size_t Store::RecoveredRecords() const
+{
+    return m_RecoveredRecords;
+}
+
+std::size_t Store::DroppedBytes() const
+{
+    return m_DroppedBytes;
 }

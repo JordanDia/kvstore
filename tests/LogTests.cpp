@@ -80,7 +80,7 @@ TEST(Log, OpenSameFileTwiceIsFourBytes)
 
 TEST(Log, Recover)
 {
-    auto path = LogTests::FreshTempFile("kvstore_read_all.kvs");
+    auto path = LogTests::FreshTempFile("kvstore_recover.kvs");
 
     {
         Record set1 = { RecordType::Set, "hp", "100" };
@@ -110,6 +110,7 @@ TEST(Log, Recover)
     EXPECT_EQ(records[2].Key, "hp");
 
     EXPECT_EQ(result.GoodBytes, std::filesystem::file_size(path));
+    EXPECT_EQ(result.DroppedBytes, 0);
 }
 
 TEST(Log, MissingFileGivesNoRecords)
@@ -120,7 +121,7 @@ TEST(Log, MissingFileGivesNoRecords)
     EXPECT_EQ(result.Records.size(), 0);
     EXPECT_EQ(result.GoodBytes, 0);
     EXPECT_FALSE(std::filesystem::exists(path));
-
+    EXPECT_EQ(result.DroppedBytes, 0);
 }
 
 TEST(Log, LeftoverByteGetsRemovedOnRecover)
@@ -149,6 +150,7 @@ TEST(Log, LeftoverByteGetsRemovedOnRecover)
     ReadResult result = Log::Recover(path);
 
     EXPECT_EQ(result.GoodBytes, std::filesystem::file_size(path));
+    EXPECT_EQ(result.DroppedBytes, 1);
     EXPECT_EQ(originalSize, std::filesystem::file_size(path));
     EXPECT_EQ(result.Records.size(), 3);
 }
@@ -180,14 +182,12 @@ TEST(Log, CutoffHeaderReturnsEmptyFile)
     file << "KV";
     file.close();
 
-
     ReadResult result = Log::Recover(path);
 
     std::string bytes = LogTests::ReadFile(path);
     EXPECT_EQ(bytes, "");
 
     {
-
         Store store(path);
     }
 
@@ -195,6 +195,7 @@ TEST(Log, CutoffHeaderReturnsEmptyFile)
     EXPECT_EQ(bytes, std::string(Log::Header));
     EXPECT_TRUE(result.Records.empty());
     EXPECT_EQ(result.GoodBytes, 0);
+    EXPECT_EQ(result.DroppedBytes, 2);
 }
 
 TEST(Log, FileIsNotOurs)

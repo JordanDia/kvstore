@@ -170,12 +170,20 @@ TEST(Store, RecoverTwice)
 
     {
         Store store(path);
+
+        EXPECT_EQ(store.DroppedBytes(), 18);
+        EXPECT_EQ(store.RecoveredRecords(), 2);
+
         EXPECT_FALSE(store.Get("status").has_value());
         store.Set("hello", "there");
     }
 
     {
         Store store(path);
+
+        EXPECT_EQ(store.DroppedBytes(), 0);
+        EXPECT_EQ(store.RecoveredRecords(), 3);
+
         EXPECT_EQ(store.Get("name"), "jordan");
         EXPECT_EQ(store.Get("hp"), "100");
         EXPECT_EQ(store.Get("hello"), "there");

@@ -11,6 +11,7 @@ struct ReadResult
 {
     std::vector<Record> Records;
     std::size_t GoodBytes;
+    std::size_t DroppedBytes;
 };
 
 class Log

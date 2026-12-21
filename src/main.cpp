@@ -7,6 +7,8 @@ int main()
 {
     Store store("data.kvs");
 
+    std::cout << "Recovered " << store.RecoveredRecords() << " records, dropped " << store.DroppedBytes() << " damaged bytes.\n";
+
     std::string line;
     while (std::getline(std::cin, line))
     {

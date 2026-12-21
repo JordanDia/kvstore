@@ -45,7 +45,9 @@ ReadResult Log::Recover(const std::filesystem::path &path)
     std::size_t pos = Header.size();
 
     if (bytes.empty())
-        return { std::move(records), 0 };
+    {
+        return { std::move(records), 0, 0 };
+    }
 
     if (bytes.size() < Header.size())
     {
@@ -54,7 +56,7 @@ ReadResult Log::Recover(const std::filesystem::path &path)
             // resize file to the last good record
             in.close();
             std::filesystem::resize_file(path, static_cast<uintmax_t>(0));
-            return { std::move(records), 0 };
+            return { std::move(records), 0, bytes.size() };
         }
         else
             throw std::runtime_error("Incorrect header in file: " + path.string());
@@ -75,8 +77,9 @@ ReadResult Log::Recover(const std::filesystem::path &path)
     }
 
     in.close();
+
     // resize file to the last good record
     std::filesystem::resize_file(path, static_cast<uintmax_t>(pos));
 
-    return { std::move(records), pos };
+    return { std::move(records), pos, bytes.size() - pos };
 }

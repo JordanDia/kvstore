@@ -19,8 +19,13 @@ public:
     bool Delete(std::string_view key);
     std::size_t Size() const;
 
+    std::size_t RecoveredRecords() const;
+    std::size_t DroppedBytes() const;
+
 private:
     std::unordered_map<std::string, std::string> m_Data;
     std::optional<Log> m_Log;
 
+    std::size_t m_RecoveredRecords = 0;
+    std::size_t m_DroppedBytes = 0;
 };

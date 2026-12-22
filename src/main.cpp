@@ -22,7 +22,14 @@ int main()
         Command& command = commandOpt.value();
 
         if (command.Name == "SET")
-            store.Set(command.Key, command.Value);
+        {
+            bool result = store.Set(command.Key, command.Value);
+
+            if (!result)
+            {
+                std::cout << "Key or value is too long!\n";
+            }
+        }
         else if (command.Name == "GET")
         {
             auto value = store.Get(command.Key);

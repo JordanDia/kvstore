@@ -214,3 +214,38 @@ TEST(Record, DamagedKeyOrValueIsDamaged)
     EXPECT_EQ(result2.Status, DecodeStatus::Damaged);
     EXPECT_EQ(pos, 0);
 }
+
+TEST(Record, KeyAtLimitIsGood)
+{
+    std::string encoded = EncodeRecord({ RecordType::Set, std::string(MaxKeySize, 'a'), "b" });
+
+    std::size_t pos = 0;
+    EXPECT_EQ(DecodeRecord(encoded, pos).Status, DecodeStatus::Good);
+    EXPECT_EQ(pos, encoded.size());
+}
+
+TEST(Record, KeyOverLimitIsDamaged)
+{
+    std::string encoded = EncodeRecord({ RecordType::Set, std::string(MaxKeySize + 1, 'a'), "b" });
+
+    std::size_t pos = 0;
+    EXPECT_EQ(DecodeRecord(encoded, pos).Status, DecodeStatus::Damaged);
+    EXPECT_EQ(pos, 0);
+}
+
+TEST(Record, ValueAtLimitIsGood)
+{
+    std::string encoded = EncodeRecord({ RecordType::Set, "a", std::string(MaxValueSize, 'b') });
+
+    std::size_t pos = 0;
+    EXPECT_EQ(DecodeRecord(encoded, pos).Status, DecodeStatus::Good);
+    EXPECT_EQ(pos, encoded.size());
+}
+
+TEST(Record, ValueOverLimitIsDamaged)
+{
+    std::string encoded = EncodeRecord({ RecordType::Set, "a", std::string(MaxValueSize + 1, 'b') });
+    std::size_t pos = 0;
+    EXPECT_EQ(DecodeRecord(encoded, pos).Status, DecodeStatus::Damaged);
+    EXPECT_EQ(pos, 0);
+}

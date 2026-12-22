@@ -67,6 +67,9 @@ DecodeResult DecodeRecord(std::string_view bytes, std::size_t& pos)
     uint32_t keySize = GetU32(bytes, currPos + 1);
     uint32_t valueSize = GetU32(bytes, currPos + 5);
 
+    if (keySize > MaxKeySize || valueSize > MaxValueSize)
+        return { DecodeStatus::Damaged, {} }; 
+
     if (currPos + 9 + keySize + valueSize > bytes.size())
         return { DecodeStatus::Damaged, {} };
 

@@ -11,7 +11,8 @@ Store::Store(const std::filesystem::path &path)
     {
         if (record.Type == RecordType::Set)
         {
-            Set(record.Key, record.Value);
+            // Set is marked nodiscard, DecodeRecord already rejected anything too big.
+            (void)Set(record.Key, record.Value);
         }
         else if (record.Type == RecordType::Delete)
         {
@@ -23,8 +24,11 @@ Store::Store(const std::filesystem::path &path)
     m_Log.emplace(path);
 }
 
-void Store::Set(std::string_view key, std::string_view value)
+bool Store::Set(std::string_view key, std::string_view value)
 {
+    if (key.size() > MaxKeySize || value.size() > MaxValueSize)
+        return false;
+
     if (m_Log)
     {
         m_Log->Append({ RecordType::Set, std::string(key), std::string(value) });
@@ -32,6 +36,7 @@ void Store::Set(std::string_view key, std::string_view value)
 
     std::string k(key);
     m_Data[k] = value;
+    return true;
 }
 
 std::optional<std::string> Store::Get(std::string_view key) const

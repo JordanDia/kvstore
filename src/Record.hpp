@@ -5,6 +5,9 @@
 #include <cstdint>
 #include <optional>
 
+inline constexpr std::size_t MaxKeySize = 1024;
+inline constexpr std::size_t MaxValueSize = 1024 * 1024;
+
 enum class RecordType : uint8_t { Set = 1, Delete = 2 };
 
 struct Record
@@ -13,7 +16,6 @@ struct Record
     std::string Key;
     std::string Value;
 };
-
 
 enum class DecodeStatus { Good, CleanEnd, Damaged };
 struct DecodeResult

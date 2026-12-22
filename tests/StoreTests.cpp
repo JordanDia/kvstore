@@ -25,8 +25,8 @@ TEST(Store, SetKeyTwiceKeepsSecondValue)
 {
     Store store;
     
-    store.Set("name", "jordan");
-    store.Set("name", "jj");
+    EXPECT_TRUE(store.Set("name", "jordan"));
+    EXPECT_TRUE(store.Set("name", "jj"));
 
     auto name = store.Get("name");
     ASSERT_TRUE(name.has_value());
@@ -40,7 +40,7 @@ TEST(Store, EmptyValueDifferentFromMissingKey)
 
     EXPECT_FALSE(store.Get("name").has_value());
     
-    store.Set("name", "");
+    EXPECT_TRUE(store.Set("name", ""));
     ASSERT_TRUE(store.Get("name").has_value());
     EXPECT_EQ(store.Get("name").value(), "");
 }
@@ -48,7 +48,7 @@ TEST(Store, EmptyValueDifferentFromMissingKey)
 TEST(Store, DeleteRemovesKey)
 {
     Store store;
-    store.Set("name", "jordan");
+    EXPECT_TRUE(store.Set("name", "jordan"));
     EXPECT_TRUE(store.Delete("name"));
     EXPECT_FALSE(store.Get("name").has_value());
 }
@@ -67,10 +67,10 @@ TEST(Store, RebuildKeyValueStore)
     {
         Store store(path);
 
-        store.Set("name", "jordan");
-        store.Set("hp", "100");
-        store.Set("status", "rich");
-        store.Set("random", "123");
+        EXPECT_TRUE(store.Set("name", "jordan"));
+        EXPECT_TRUE(store.Set("hp", "100"));
+        EXPECT_TRUE(store.Set("status", "rich"));
+        EXPECT_TRUE(store.Set("random", "123"));
         store.Delete("random");
     }
 
@@ -91,9 +91,9 @@ TEST(Store, TwoStoresDifferentPaths)
     {
         Store store(path1);
 
-        store.Set("name", "jordan");
-        store.Set("hp", "100");
-        store.Set("status", "rich");
+        EXPECT_TRUE(store.Set("name", "jordan"));
+        EXPECT_TRUE(store.Set("hp", "100"));
+        EXPECT_TRUE(store.Set("status", "rich"));
     }
 
     {
@@ -111,11 +111,11 @@ TEST(Store, SpecialCharactersSurviveRestart)
     {
         Store store(path);
 
-        store.Set("my name", "jordan dia");
-        store.Set("my health", "is 100");
-        store.Set("status", "very rich");
-        store.Set(std::string("a\0b", 3), "abc 123");
-        store.Set("newline", "line1\nline2");
+        EXPECT_TRUE(store.Set("my name", "jordan dia"));
+        EXPECT_TRUE(store.Set("my health", "is 100"));
+        EXPECT_TRUE(store.Set("status", "very rich"));
+        EXPECT_TRUE(store.Set(std::string("a\0b", 3), "abc 123"));
+        EXPECT_TRUE(store.Set("newline", "line1\nline2"));
     }
 
     {
@@ -135,10 +135,10 @@ TEST(Store, OpenCloseKeepsFileSize)
     {
         Store store(path);
 
-        store.Set("my name", "jordan dia");
-        store.Set("my health", "is 100");
-        store.Set("status", "very rich");
-        store.Set(std::string("a\0b", 3), "abc 123");
+        EXPECT_TRUE(store.Set("my name", "jordan dia"));
+        EXPECT_TRUE(store.Set("my health", "is 100"));
+        EXPECT_TRUE(store.Set("status", "very rich"));
+        EXPECT_TRUE(store.Set(std::string("a\0b", 3), "abc 123"));
     }
 
     uintmax_t fileSize = std::filesystem::file_size(path);
@@ -161,9 +161,9 @@ TEST(Store, RecoverTwice)
     {
         Store store(path);
 
-        store.Set("name", "jordan");
-        store.Set("hp", "100");
-        store.Set("status", "rich");
+        EXPECT_TRUE(store.Set("name", "jordan"));
+        EXPECT_TRUE(store.Set("hp", "100"));
+        EXPECT_TRUE(store.Set("status", "rich"));
     }
 
     std::filesystem::resize_file(path, std::filesystem::file_size(path) - 5);
@@ -175,7 +175,7 @@ TEST(Store, RecoverTwice)
         EXPECT_EQ(store.RecoveredRecords(), 2);
 
         EXPECT_FALSE(store.Get("status").has_value());
-        store.Set("hello", "there");
+        EXPECT_TRUE(store.Set("hello", "there"));
     }
 
     {
@@ -187,5 +187,76 @@ TEST(Store, RecoverTwice)
         EXPECT_EQ(store.Get("name"), "jordan");
         EXPECT_EQ(store.Get("hp"), "100");
         EXPECT_EQ(store.Get("hello"), "there");
+    }
+}
+
+TEST(Store, KeyLimitSurvivesRestart)
+{
+    auto path = StoreTests::FreshTempFile("kvstore_key_limit_survives_restart.kvs");
+
+    {
+        Store store(path);
+        bool success = store.Set(std::string(MaxKeySize, 'a'), "b");
+        EXPECT_TRUE(success);
+    }
+
+    {
+        Store store(path);
+        auto value = store.Get(std::string(MaxKeySize, 'a'));
+        
+        ASSERT_TRUE(value.has_value());
+        EXPECT_EQ(*value, "b");
+    }
+}
+
+TEST(Store, ValueLimitSurvivesRestart)
+{
+    auto path = StoreTests::FreshTempFile("kvstore_value_limit_survives_restart.kvs");
+
+    {
+        Store store(path);
+        bool success = store.Set("a", std::string(MaxValueSize, 'b'));
+        EXPECT_TRUE(success);
+    }
+
+    {
+        Store store(path);
+        auto value = store.Get("a");
+        
+        ASSERT_TRUE(value.has_value());
+        EXPECT_EQ(*value, std::string(MaxValueSize, 'b'));
+    }
+}
+
+TEST(Store, OverLimitIsRejected)
+{
+    auto path = StoreTests::FreshTempFile("kvstore_key_over_limit_rejected.kvs");
+
+    {
+        Store store(path);
+        EXPECT_TRUE(store.Set("name", "jordan"));
+    }
+
+    uintmax_t originalFileSize = std::filesystem::file_size(path);
+
+    {
+        Store store(path);
+        EXPECT_FALSE(store.Set(std::string(MaxKeySize + 1, 'a'), "b"));
+        EXPECT_FALSE(store.Set("a", std::string(MaxValueSize + 1, 'b')));
+
+        EXPECT_FALSE(store.Get(std::string(MaxKeySize + 1, 'a')).has_value());
+        EXPECT_FALSE(store.Get("a").has_value());
+    }
+
+    EXPECT_EQ(originalFileSize, std::filesystem::file_size(path));
+}
+
+TEST(Store, OverLimitMemoryOnlyStore)
+{
+    {
+        Store store;
+        EXPECT_FALSE(store.Set(std::string(MaxKeySize + 1, 'a'), "b"));
+        EXPECT_FALSE(store.Set("a", std::string(MaxValueSize + 1, 'b')));
+        EXPECT_EQ(store.Size(), 0);
     }
 }

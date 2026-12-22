@@ -14,7 +14,7 @@ public:
     Store() = default;
     explicit Store(const std::filesystem::path& path);
 
-    void Set(std::string_view key, std::string_view value);
+    [[nodiscard]] bool Set(std::string_view key, std::string_view value);
     std::optional<std::string> Get(std::string_view key) const;
     bool Delete(std::string_view key);
     std::size_t Size() const;

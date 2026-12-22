@@ -231,7 +231,7 @@ TEST(Log, EmptyFileRecoverGivesZeroRecordsZeroGoodBytes)
 
     {
         Store store(path);
-        store.Set("hp", "100");
+        EXPECT_TRUE(store.Set("hp", "100"));
     }
 
     {

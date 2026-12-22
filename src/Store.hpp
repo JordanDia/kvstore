@@ -12,7 +12,7 @@ class Store
 public:
 
     Store() = default;
-    explicit Store(const std::filesystem::path& path);
+    explicit Store(const std::filesystem::path& path, FlushMode flushMode = FlushMode::Always);
 
     [[nodiscard]] bool Set(std::string_view key, std::string_view value);
     std::optional<std::string> Get(std::string_view key) const;

@@ -4,7 +4,14 @@
 #include <string_view>
 #include <fstream>
 
-Log::Log(const std::filesystem::path& path)
+#ifdef _WIN32
+    #include <io.h>
+#else
+    #include <unistd.h>
+#endif
+
+Log::Log(const std::filesystem::path& path, FlushMode flushMode)
+    : m_Failed(false), m_FlushMode(flushMode)
 {
     bool isNew = !std::filesystem::exists(path) || std::filesystem::file_size(path) == 0;
 
@@ -26,12 +33,37 @@ Log::Log(const std::filesystem::path& path)
 
 void Log::Append(const Record& record)
 {
+    if (m_Failed)
+    {
+        throw std::runtime_error("Failed to append to file, or it failed to save to disk!");
+    }
+
     std::string encoded = EncodeRecord(record);
     std::size_t bytesWritten = std::fwrite(encoded.data(), sizeof(char), encoded.size(), m_File.get());
 
     if (bytesWritten != encoded.size())
     {
-        throw std::runtime_error("Failed to append to file!");
+        m_Failed = true;
+        throw std::runtime_error("Failed to append to file, or it failed to save to disk!");
+    }
+
+    if (m_FlushMode == FlushMode::Always)
+    {
+        bool success = FlushToDisk(m_File.get());
+        if (!success)
+        {
+            m_Failed = true;
+            throw std::runtime_error("Failed to save to disk!");
+        }
+    }
+    else
+    {
+        bool success = std::fflush(m_File.get()) == 0;
+        if (!success)
+        {
+            m_Failed = true;
+            throw std::runtime_error("Failed to flush file!");
+        }
     }
 }
 
@@ -82,4 +114,14 @@ ReadResult Log::Recover(const std::filesystem::path &path)
     std::filesystem::resize_file(path, static_cast<uintmax_t>(pos));
 
     return { std::move(records), pos, bytes.size() - pos };
+}
+
+bool Log::FlushToDisk(std::FILE *file)
+{
+    if (std::fflush(file) != 0) return false; // program -> OS
+#ifdef _WIN32
+    return _commit(_fileno(file)) == 0; // OS -> disk
+#else
+    return fsync(fileno(file)) == 0;
+#endif
 }

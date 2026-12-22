@@ -1,7 +1,7 @@
 #include "Store.hpp"
 
 
-Store::Store(const std::filesystem::path &path)
+Store::Store(const std::filesystem::path &path, FlushMode flushMode)
 {
     ReadResult result = Log::Recover(path);
     m_DroppedBytes = result.DroppedBytes;
@@ -21,7 +21,7 @@ Store::Store(const std::filesystem::path &path)
     }
     
     // construct m_Log after so Set and Delete do not write to the log while rebuilding
-    m_Log.emplace(path);
+    m_Log.emplace(path, flushMode);
 }
 
 bool Store::Set(std::string_view key, std::string_view value)

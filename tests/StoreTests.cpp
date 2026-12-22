@@ -260,3 +260,39 @@ TEST(Store, OverLimitMemoryOnlyStore)
         EXPECT_EQ(store.Size(), 0);
     }
 }
+
+TEST(Store, NeverModeWritesBeforeClose)
+{
+    auto path = StoreTests::FreshTempFile("kvstore_never_mode_writes_before_close.kvs");
+
+    {
+        Store store(path, FlushMode::Never);
+        EXPECT_TRUE(store.Set("name", "jordan"));
+
+        ReadResult result = Log::Recover(path);
+
+        ASSERT_EQ(result.Records.size(), 1);
+        EXPECT_EQ(result.DroppedBytes, 0);
+
+        EXPECT_EQ(result.Records[0].Key, "name");
+        EXPECT_EQ(result.Records[0].Value, "jordan");
+    }
+}
+
+TEST(Store, AlwaysModeWritesBeforeClose)
+{
+    auto path = StoreTests::FreshTempFile("kvstore_always_mode_writes_before_close.kvs");
+
+    {
+        Store store(path);
+        EXPECT_TRUE(store.Set("name", "jordan"));
+
+        ReadResult result = Log::Recover(path);
+
+        ASSERT_EQ(result.Records.size(), 1);
+        EXPECT_EQ(result.DroppedBytes, 0);
+
+        EXPECT_EQ(result.Records[0].Key, "name");
+        EXPECT_EQ(result.Records[0].Value, "jordan");
+    }
+}

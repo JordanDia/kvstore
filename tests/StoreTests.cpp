@@ -1,5 +1,7 @@
 #include <gtest/gtest.h>
 #include <cstdint>
+#include <algorithm>
+#include <fstream>
 #include "Store.hpp"
 
 namespace StoreTests {
@@ -295,4 +297,61 @@ TEST(Store, AlwaysModeWritesBeforeClose)
         EXPECT_EQ(result.Records[0].Key, "name");
         EXPECT_EQ(result.Records[0].Value, "jordan");
     }
+}
+
+TEST(Store, CutAtAnyLength)
+{
+    auto path = StoreTests::FreshTempFile("kvstore_cut_any_length.kvs");
+
+    {
+        Store store(path);
+
+        EXPECT_TRUE(store.Set("a", "b"));
+        EXPECT_TRUE(store.Set("c", "d"));
+        EXPECT_TRUE(store.Set("e", "f"));
+    }
+
+    std::ifstream in(path, std::ios::binary);
+    std::string bytes = std::string(std::istreambuf_iterator<char>(in), {});
+    in.close();
+
+    std::vector<std::pair<std::string, std::string>> v;
+    v.push_back({ "a", "b" });
+    v.push_back({ "c", "d" });
+    v.push_back({ "e", "f" });
+
+    constexpr std::size_t length = 49;
+
+    ASSERT_EQ(bytes.size(), length);
+
+    for (std::size_t cutSize = 0; cutSize <= length; cutSize++)
+    {
+        SCOPED_TRACE("cut to " + std::to_string(cutSize) + " bytes");
+
+        auto cutPath = StoreTests::FreshTempFile("kvstore_cut_path.kvs");
+        {
+            std::ofstream out(cutPath, std::ios::binary);
+            out.write(bytes.data(), cutSize);
+        }
+
+        ReadResult result = Log::Recover(cutPath);
+        std::size_t expectedRecordCount = cutSize < 4 ? 0 : (cutSize - 4) / 15;
+
+        ASSERT_EQ(result.Records.size(), expectedRecordCount);
+
+        for (std::size_t r = 0; r < expectedRecordCount; r++)
+        {
+            EXPECT_EQ(result.Records[r].Key, v[r].first);
+            EXPECT_EQ(result.Records[r].Value, v[r].second);
+        }
+
+        std::size_t expectedKept = cutSize < 4 ? 0 : expectedRecordCount * 15 + 4;
+        std::size_t expectedDropped = cutSize - expectedKept;
+
+        EXPECT_EQ(result.GoodBytes, expectedKept);
+        EXPECT_EQ(result.DroppedBytes, expectedDropped);
+        EXPECT_EQ(std::filesystem::file_size(cutPath), expectedKept);
+    }
+
+
 }

@@ -352,6 +352,72 @@ TEST(Store, CutAtAnyLength)
         EXPECT_EQ(result.DroppedBytes, expectedDropped);
         EXPECT_EQ(std::filesystem::file_size(cutPath), expectedKept);
     }
+}
+
+TEST(Store, FlipAnyByte)
+{
+    auto path = StoreTests::FreshTempFile("kvstore_flip_any_byte.kvs");
+
+    {
+        Store store(path);
+
+        EXPECT_TRUE(store.Set("a", "b"));
+        EXPECT_TRUE(store.Set("c", "d"));
+        EXPECT_TRUE(store.Set("e", "f"));
+    }
+
+    std::ifstream in(path, std::ios::binary);
+    std::string bytes = std::string(std::istreambuf_iterator<char>(in), {});
+    in.close();
+
+    std::vector<std::pair<std::string, std::string>> v;
+    v.push_back({ "a", "b" });
+    v.push_back({ "c", "d" });
+    v.push_back({ "e", "f" });
+
+    constexpr std::size_t length = 49;
+
+    ASSERT_EQ(bytes.size(), length);
+
+    for (std::size_t flipPos = 0; flipPos < bytes.size(); flipPos++)
+    {
+        SCOPED_TRACE("flipped byte " + std::to_string(flipPos));
+
+        std::string damaged = bytes;
+        damaged[flipPos] ^= 0xFF;
+
+        auto damagedPath = StoreTests::FreshTempFile("kvstore_damaged_path.kvs");
+        {
+            std::ofstream out(damagedPath, std::ios::binary);
+            out.write(damaged.data(), damaged.size());
+        }
+
+        if (flipPos < 4)
+        {
+            EXPECT_THROW(Log::Recover(damagedPath), std::runtime_error);
+            ASSERT_EQ(std::filesystem::file_size(damagedPath), static_cast<uintmax_t>(49));
+            continue;
+        }
+
+        ReadResult result = Log::Recover(damagedPath);
+        std::size_t expectedRecordCount = (flipPos - 4) / 15;
+
+        ASSERT_EQ(result.Records.size(), expectedRecordCount);
+
+        for (std::size_t r = 0; r < expectedRecordCount; r++)
+        {
+            EXPECT_EQ(result.Records[r].Key, v[r].first);
+            EXPECT_EQ(result.Records[r].Value, v[r].second);
+        }
+
+        std::size_t expectedKept = expectedRecordCount * 15 + 4;
+        std::size_t expectedDropped = length - expectedKept;
+
+        EXPECT_EQ(result.GoodBytes, expectedKept);
+        EXPECT_EQ(result.DroppedBytes, expectedDropped);
+        EXPECT_EQ(std::filesystem::file_size(damagedPath), expectedKept);
 
 
+
+    }
 }
